@@ -236,7 +236,8 @@ public sealed class MainForm : Form
         var import = MakeButton("ورود CSV", false); import.Size = new Size(110, 38); import.Click += (_, _) => ImportCsv();
         var export = MakeButton("خروجی CSV", false); export.Size = new Size(110, 38); export.Click += (_, _) => ExportCsv();
         var delete = MakeButton("حذف پرونده", false); delete.Size = new Size(110, 38); delete.Click += (_, _) => DeleteSelected();
-        actions.Controls.AddRange([add, import, export, delete]); entry.Controls.Add(actions);
+        var assistant = MakeButton("تکمیل فرم رسمی", true); assistant.Size = new Size(145, 38); assistant.Click += (_, _) => OpenSelectedFormAssistant();
+        actions.Controls.AddRange([add, import, export, delete, assistant]); entry.Controls.Add(actions);
         page.Controls.Add(entry, 0, 1);
 
         var tablePanel = CardPanel();
@@ -378,6 +379,21 @@ public sealed class MainForm : Form
             waitingValue.Text = r.IsDBNull(2) ? "۰" : Convert.ToString(r.GetInt32(2));
             attentionValue.Text = r.IsDBNull(3) ? "۰" : Convert.ToString(r.GetInt32(3));
         }
+    }
+
+    private void OpenSelectedFormAssistant()
+    {
+        if (grid.CurrentRow == null) { MessageBox.Show("ابتدا یک پرونده را انتخاب کنید."); return; }
+        var row = grid.CurrentRow;
+        var initial = new Dictionary<string,string> {
+            ["name"] = Convert.ToString(row.Cells["نام"].Value) ?? "",
+            ["surname"] = Convert.ToString(row.Cells["تخلص"].Value) ?? "",
+            ["fathers_name"] = Convert.ToString(row.Cells["نام_پدر"].Value) ?? "",
+            ["phone_number"] = Convert.ToString(row.Cells["تماس"].Value) ?? "",
+            ["foreign_document_number"] = Convert.ToString(row.Cells["شماره_سند"].Value) ?? ""
+        };
+        using var form = new FormAssistantForm(Convert.ToString(row.Cells["شناسه"].Value) ?? "0", initial);
+        form.ShowDialog(this);
     }
 
     private void DeleteSelected()
