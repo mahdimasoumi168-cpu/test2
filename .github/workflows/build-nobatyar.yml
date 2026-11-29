@@ -1,0 +1,23 @@
+name: Build NobatYar Windows
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'NobatYar/**'
+      - '.github/workflows/build-nobatyar.yml'
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish self-contained Windows x64
+        run: dotnet publish NobatYar/NobatYar.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Upload application artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NobatYar-Windows-x64
+          path: publish/**
+          retention-days: 30
