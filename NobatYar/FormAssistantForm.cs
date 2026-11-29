@@ -192,8 +192,12 @@ public sealed class FormAssistantForm : Form
                 if (!fields.TryGetValue(item.Key, out var control)) continue;
                 if (control is TextBox tb) tb.Text = item.Value;
                 else if (control is ComboBox cb)
+                {
                     for (int i = 0; i < cb.Items.Count; i++)
+                    {
                         if (SelectedValue(cb.Items[i]?.ToString() ?? "") == item.Value) { cb.SelectedIndex = i; break; }
+                    }
+                }
                 else if (control is DateTimePicker dp && DateTime.TryParse(item.Value, out var date)) dp.Value = date;
             }
             state.Text = "پیش‌نویس ذخیره‌شده بارگذاری شد.";
