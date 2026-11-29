@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NSIA Application</title>
+    <script type="text/javascript" async="" charset="utf-8" src="NSIA%20Application_files/recaptcha__en_SGYw.js" crossorigin="anonymous" integrity="sha384-Zx8ijUQvi289DhK2tX/VDWxlUZSZu+HvV2ONyCK8kej9PeTMflozlh2lTMpxeTav"></script><script src="NSIA%20Application_files/api_SGYw.js" async="" defer="defer"></script>
+    <link rel="stylesheet" href="NSIA%20Application_files/appointment_form_SGYw.css">
+    <link rel="stylesheet" href="NSIA%20Application_files/all.min_SGYw.css">
+<style>
+.if_family_button{
+    padding:0;
+     font-size: 10px;
+      cursor: pointer;
+       /* width: 150px; */
+       height: 50px;
+       margin-top: 36px;
+       color:rgb(0, 0, 0);
+       background-color: white;
+       border-radius: 7%;
+       border: 1px solid rgb(200, 193, 193);
+}
+        .hidden {
+            display: none;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .text-danger {
+            color: red;
+        }
+            .captcha-modal {
+                display: none;
+                position: fixed;
+                z-index: 99999;
+                left: 0;
+                top: 0;
+                width: 100%;
+                height: 100%;
+                background: rgba(0,0,0,0.65);
+                justify-content: center;
+                align-items: center;
+            }
+
+            .captcha-content {
+                background: white;
+                padding: 30px;
+                border-radius: 10px;
+                text-align: center;
+                position: relative;
+                max-width: 400px;
+                width: 90%;
+            }
+
+            .captcha-close {
+                position: absolute;
+                right: 12px;
+                top: 8px;
+                border: none;
+                background: none;
+                font-size: 28px;
+                cursor: pointer;
+            }
+
+            .captcha-content h3 {
+                margin-bottom: 10px;
+            }
+
+            .captcha-content .g-recaptcha {
+                display: flex;
+                justify-content: center;
+                margin-top: 20px;
+            }
+
+            #captchaError {
+                margin-top: 10px;
+            }
+            
+    </style></head>
+  
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-content">
+            <img src="NSIA%20Application_files/New%20logo%201405_SGYw.jpeg" alt="NSIA Logo" class="logo">
+            <h1>فورمه نوبت</h1>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="form-container">
+                        
+        <form class="appointment-form" action="https://ivsf.gsia.gov.af/appointment_success" method="post" enctype="multipart/form-data">
+            <input type="hidden" name="_token" value="6KaiLmOMWgeDB7P3Cxg9uPtfVOIcexnFIIOvZ7rX" autocomplete="off">
+            <!-- Personal Information Section -->
+            <div class="form-section">
+                <h3>معلومات مکمل</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="fullName"> نام :</label>
+                        <input type="text" id="fullName" name="name" required="">
+                                            </div>
+                    <div class="form-group">
+                        <label for="surname">تخلص :</label>
+                        <input type="text" id="surname" name="surname" required="">
+                                            </div>
+                    <div class="form-group">
+                        <label for="fatherName">ولد :</label>
+                        <input type="text" id="fatherName" name="fathers_name" required="">
+                                            </div>
+                    <div class="form-group">
+                        <label for="grandFatherName">ولدیت :</label>
+                        <input type="text" id="grandFatherName" name="grandfathers_name" required="">
+                                            </div>
+                    <div class="form-group">
+                        <label for="motherName">نام مادر :</label>
+                        <input type="text" id="motherName" name="mothers_name" required="">
+                                            </div>
+                </div>
+            </div>
+
+            <!-- Birth & Religious Information Section -->
+            <div class="form-section">
+                <h3>معلومات تولد</h3>
+                <div class="form-row">
+                   <div class="form-group">
+                            <label for="birthDate">تاریخ تولد :</label>
+                            <input type="text" id="birthDate" name="date_of_birth" required="" placeholder="YYYY/MM/DD">
+                            <div class="text-danger" id="dateError" style="display: none;"></div> <!-- Error message container -->
+                                                    </div>
+
+                            <script>
+                                document.querySelector('form').addEventListener('submit', function(e) {
+                                    const birthDateInput = document.getElementById('birthDate');
+                                    const dateError = document.getElementById('dateError');
+                                    const datePattern = /^(20\d{2}|19\d{2})\/(0[1-9]|1[0-2])\/(0[1-9]|[12][0-9]|3[01])$/; // YYYY/MM/DD format
+
+                                    // Clear any previous error messages
+                                    dateError.style.display = 'none';
+                                    dateError.innerText = '';
+
+                                    if (!datePattern.test(birthDateInput.value)) {
+                                        e.preventDefault(); // Prevent the form from submitting
+                                        dateError.style.display = 'block'; // Show error message
+                                        dateError.innerText = 'Invalid date format. Please use YYYY/MM/DD.';
+                                        birthDateInput.focus(); // Set focus back to the input
+                                    }
+                                });
+                            </script>
+                            <div class="form-group">
+                                <label for="gender">جنسیت :</label>
+                                <select name="gender" id="gender" required="">
+                                    <option value="" disabled="disabled" selected="selected">جنسیت را انتخاب کنید</option>
+                                    <option value="Male">مرد</option>
+                                    <option value="Female">زن</option>
+                                </select>
+                                                            </div>
+                            <div class="form-group">
+                                <label for="job">وظیفه :</label>
+                                <select id="job" name="occupation" class="form-control" required="">
+                                    <option value="" disabled="disabled" selected="selected">انتخاب حالت </option>
+                                    <option value="self-employed">شغل آزاد</option>
+                                    <option value="skilledworker">کارگر ماهر</option>
+                                    <option value="Unemployed">بیکار</option>
+                                    <option value="other">دیگر</option>
+                                </select>
+                                                            </div><br>
+                            <div class="form-group">
+                                <label for="religion">دین :</label>
+                                <input type="text" id="religion" name="religion" required="">
+                                                            </div>
+                            <div class="form-group">
+                                <label>محل تولد:</label>
+                                <div class="form-row">
+                                    <div class="form-group">
+                                        <input type="text" id="country" name="country" placeholder="کشور" required="">
+                                                                            </div>
+                                    <div class="form-group">
+                                        <input type="text" id="province" name="province" placeholder="ولایت" required="">
+                                                                            </div>
+                                    <div class="form-group">
+                                        <input type="text" id="city" name="city" placeholder="شهر / ولسوالی" required="">
+                                                                            </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+            <!-- Residence Information Section -->
+            <div class="form-section">
+                <h3>معلومات محل سکونت</h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="residenceDuration">مدت زندگی در خارج :</label>
+                        <input type="text" id="residenceDuration" name="duration_of_residence_abroad" required="">
+                                            </div>
+                    <div class="form-group">
+                        <label for="lastReturnDate"> اخرین بازګشت به افغانستان :</label>
+                        <input type="date" id="lastReturnDate" name="last_return_date_to_afghanistan" required="">
+                                            </div>
+                    
+
+
+                    <div class="form-group">
+                        <label for="currentResidence">سکونت فعلی :</label>
+                        <input type="text" id="currentResidence" name="current_residenced" required="">
+                                            </div>
+                </div>
+            </div>
+            <!-- Additional Information Section -->
+            <div class="form-section">
+                <h3>سایر معلومات</h3>
+                <div class="form-row">
+                     <div class="form-group">
+                        <!-- Did you have family button -->
+                        <button type="button" class="if_family_button" id="familyButton">معلومات فامیلی</button>
+                        <!-- Section for family details, initially hidden -->
+                        <div id="familyDetails" class="hidden" style="margin-top: 10px;">
+                            <h4>معلومات فامیلی</h4> <!-- Optional: Heading for the family details section -->
+                            <div class="form-group">
+                                <label for="Number_of_children">تعداد فامیل</label>
+                                <input type="number" id="Number_of_children" name="Number_of_children">
+                                                            </div>
+                            <div class="form-group">
+                                <label for="Ch_names">تام های فامیل</label>
+                                <textarea id="Ch_names" name="Ch_names"></textarea>
+                                                                <div class="text-muted">
+                                    <small style="color: red">نوټ: ثبت نام انفرادی به همه اعضای خانواده که شهرت شان توسط رئیس فامیل درج سیستم گردید و خواهان سند تثبیت هویت می باشند؛ الزامی است.</small>
+                                </div>
+                            </div>
+                        </div>
+                        <script>
+                            document.getElementById('familyButton').addEventListener('click', function() {
+                                const details = document.getElementById('familyDetails'); // Select the family details section
+                                details.classList.toggle('hidden'); // Toggle the 'hidden' class to show/hide it
+                            });
+                        </script>
+                        <style>
+                            .hidden {
+                                display: none; /* Class used to hide elements */
+                            }
+                        </style>
+                    </div>
+                    <div class="form-group">
+                        <label for="maritalStatus">حالت مدنی :</label>
+                        <select id="maritalStatus" name="marital_status" required="">
+                            <option value="" disabled="disabled" selected="selected">انتخاب حالت </option>
+                            <option value="Married">متاهل </option>
+                            <option value="Unmarried">مجرد </option>
+                        </select>
+                                            </div>
+                    <div class="form-group">
+                        <label for="motherTongue">زبان مادری :<span style="color: red;">*</span></label>
+                        <input type="text" id="motherTongue" name="mother_tongue" required="">
+                                            </div>
+                    <div class="form-group">
+                        <label for="signature">قوم :<span style="color: red;">*</span></label>
+                        <input type="text" id="signature" name="thumbprint" required="">
+                                            </div>
+                </div>
+            </div>
+            <!-- Contact Information Section -->
+            <div class="form-section">
+                <h3>معلومات ارتباطی </h3>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="phone">شماره تماس :<span style="color: red;">*</span></label>
+                        <input type="text" id="phone" name="phone_number" required="">
+                                            </div>
+                    <div class="form-group">
+                        <label for="email_address">ایمیل :</label>
+                        <input type="email" id="email_address" name="email_address">
+                                            </div>
+                    <div class="form-group">
+                        <label for="post_address">آدرس پوستی :<span style="color: red;">*</span></label>
+                        <input type="text" id="post_address" name="post_address" required="">
+                                            </div>
+                </div>
+            </div>
+            <div class="form-section">
+                <h3>محل ثبت‌نام</h3>
+                <div class="form-row">
+                   <div class="form-group">
+                        <label for="appointmentPlace">انتخاب محل ثبت‌نام :<span style="color: red;">*</span></label>
+                    <!--  -->
+
+                    <select id="appointmentPlace" name="team" required="" onchange="showSubOptions()">
+                                <option value="" disabled="disabled" selected="selected">
+                                    انتخاب محل
+                                </option>
+                                <option value="team2">
+                                    زاهدان
+                                </option>
+                                                                    <option value="team3">
+                                        مشهد
+                                    </option>
+                                                    </select>
+
+                         
+                        <!-- Sub-Options Container -->
+                        <div id="subOptionsContainer" style="display: none; margin-top: 10px;">
+                            <div id="team1SubOptions" class="sub-options" style="display: none;">
+                                <label for="team1Detail">نوعیت اسنادخاریجی </label>
+                                <select id="team1Detail" name="team1_detail">
+                                      <option value="" selected="selected">-- Select an option --</option>
+                                        <option value="foreign">پاسپورت خانوار (دارای نوبت کفالت)</option>
+                                        <option value="foreign">کارت امایش</option>
+                                        <option value="foreign">برگه سرشماری</option>
+                                        <option value="foreign">گواهی نامه ولادت</option>
+                                        <option value="foreign"> سند شمولیت دانشگاه، مکتب یا مدرسه</option>
+                                        <option value="other">دیگر</option>
+                                </select>
+                            </div>
+                            
+                            <div id="team2SubOptions" class="sub-options" style="display: none;">
+                                <label for="team2Detail">نوعیت اسنادخاریجی </label>
+                                <select id="team2Detail" name="team2_detail">
+                                       <option value="" selected="selected">-- Select an option --</option>
+                                        <option value="foreign">پاسپورت خانوار (دارای نوبت کفالت)</option>
+                                        <!-- <option value="foreign">کارت امایش</option>
+                                        <option value="foreign">برگه سرشماری</option>
+                                        <option value="foreign">گواهی نامه ولادت</option>
+                                        <option value="foreign"> سند شمولیت دانشگاه، مکتب یا مدرسه</option>
+                                        <option value="other">دیگر</option> -->
+                                </select>
+                            </div>
+                            
+                            <div id="team3SubOptions" class="sub-options" style="display: none;">
+                                <label for="team3Detail">نوعیت اسنادخاریجی </label>
+                                <select id="team3Detail" name="team3_detail">
+                                      <option value="" selected="selected">-- Select an option --</option>
+                                        <option value="foreign">پاسپورت خانوار (دارای نوبت کفالت)</option>
+                                        <option value="foreign">کارت امایش</option>
+                                         <option value="foreign">برگه سرشماری</option>
+                                        <!-- <option value="foreign">گواهی نامه ولادت</option>
+                                        <option value="foreign"> سند شمولیت دانشگاه، مکتب یا مدرسه</option>
+                                        <option value="other">دیگر</option> -->
+                                         <option value="foreign"> پاسپورت اقامت</option>
+                                </select>
+                            </div>
+                            
+                            <div id="team4SubOptions" class="sub-options" style="display: none;">
+                                <label for="team4Detail">نوعیت اسنادخاریجی </label>
+                                <select id="team4Detail" name="team4_detail">
+                                     <option value="" selected="selected">-- Select an option --</option>
+                                    <option value="foreign">پاسپورت خانوار (دارای نوبت کفالت)</option>
+                                    <option value="foreign">کارت امایش</option>
+                                    <option value="foreign">برگه سرشماری</option>
+                                    <option value="foreign">گواهی نامه ولادت</option>
+                                    <option value="foreign"> سند شمولیت دانشگاه، مکتب یا مدرسه</option>
+                                    <option value="other">دیگر</option>
+                                </select>
+                            </div>
+                            
+                            <div id="team5SubOptions" class="sub-options" style="display: none;">
+                                <label for="team5Detail">نوعیت اسنادخاریجی </label>
+                                <select id="team5Detail" name="team5_detail">
+                                 <option value="" selected="selected">-- Select an option --</option>
+                                <option value="foreign">پاسپورت خانوار (دارای نوبت کفالت)</option>
+                                <option value="foreign">کارت امایش</option>
+                                <option value="foreign">برگه سرشماری</option>
+                                <option value="foreign">گواهی نامه ولادت</option>
+                                <option value="foreign"> سند شمولیت دانشگاه، مکتب یا مدرسه</option>
+                                <option value="other">دیگر</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <script>
+                    function showSubOptions() {
+                        // Hide all sub-options initially
+                        const subOptionsContainer = document.getElementById('subOptionsContainer');
+                        const subOptions = document.querySelectorAll('.sub-options');
+                        
+                        subOptions.forEach(option => {
+                            option.style.display = 'none';
+                        });
+
+                        // Get selected value
+                        const selectedValue = document.getElementById('appointmentPlace').value;
+
+                        // Only display the sub-options container if a valid option is selected
+                        if (selectedValue) {
+                            subOptionsContainer.style.display = 'block';
+
+                            // Show the relevant sub-options based on selected value
+                            if (selectedValue === 'team1') {
+                                document.getElementById('team1SubOptions').style.display = 'block';
+                            } else if (selectedValue === 'team2') {
+                                document.getElementById('team2SubOptions').style.display = 'block';
+                            } else if (selectedValue === 'team3') {
+                                document.getElementById('team3SubOptions').style.display = 'block';
+                            } else if (selectedValue === 'team4') {
+                                document.getElementById('team4SubOptions').style.display = 'block';
+                            } else if (selectedValue === 'team5') {
+                                document.getElementById('team5SubOptions').style.display = 'block';
+                            }
+                        }
+                    }
+                    </script>
+                      <div class="form-group">
+                        <label for="foreignNumber">شماره سند خارجی :</label>
+                        <input type="text" id="foreignNumber" name="foreign_document_number" required="">
+                                            </div>
+                    <div class="form-group">
+                        <label for="documentType">تذکره :<span style="color: red;">*</span></label>
+                        <input type="file" id="documentType" name="document_tazkira" value="" required="">
+                                                <div class="text-muted">
+                            <small>Please upload a document. If there's an error, you'll need to re-upload it.</small>
+                        </div>
+                        
+                    </div>
+  
+
+                
+                </div>
+
+                <!-- <div class="form-row">
+                    <button type="submit" class="btn-primary">Submit</button>
+                </div> -->
+ <!-- Submit Button -->
+            <div class="form-row">
+                <button type="button" id="submitAppointment" style="background-color: #007bff;
+               color: white;
+               padding: 12px 35px;
+               border: none;
+               border-radius: 6px;
+               font-size: 16px;
+               font-weight: bold;
+               cursor: pointer;">
+    Submit
+</button>
+            </div>
+
+            <!-- CAPTCHA Popup -->
+            <div id="captchaModal" class="captcha-modal">
+                <div class="captcha-content">
+
+                    <button type="button" id="closeCaptcha" class="captcha-close">
+                        ×
+                    </button>
+
+                    <h3>Security Verification</h3>
+                    <p>Please verify that you are not a robot.</p>
+
+                    <div class="g-recaptcha" data-sitekey="6Lf8hBcuAAAAAJJeC8BeghldR8uSKTP9iVP5L_EH" data-callback="captchaVerified" data-expired-callback="captchaExpired"><div style="width: 304px; height: 78px;"><div><iframe title="reCAPTCHA" width="304" height="78" role="presentation" name="a-kjdfoyg7w923" frameborder="0" scrolling="no" sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-top-navigation allow-modals allow-popups-to-escape-sandbox allow-storage-access-by-user-activation" src="NSIA%20Application_files/anchor_SGYw.htm"></iframe></div><textarea id="g-recaptcha-response" name="g-recaptcha-response" class="g-recaptcha-response" style="width: 250px; height: 40px; border: 1px solid rgb(193, 193, 193); margin: 10px 25px; padding: 0px; resize: none; display: none;"></textarea></div><iframe style="display: none;"></iframe></div>
+
+                    <div id="captchaError" class="text-danger"></div>
+
+                </div>
+            </div>
+
+            
+        </div></form>
+    </div>
+
+    <footer class="footer">
+        <p>© 2026 NSIA. All rights reserved.</p>
+    </footer>
+            <script>
+            let captchaWidgetId = null;
+            let captchaPassed = false;
+            document.addEventListener('DOMContentLoaded', function () {
+                const form = document.querySelector('.appointment-form');
+                const submitButton = document.getElementById('submitAppointment');
+                const modal = document.getElementById('captchaModal');
+                const closeButton = document.getElementById('closeCaptcha');
+                submitButton.addEventListener('click', function () {
+                    if (!form.reportValidity()) {
+                        return;
+                    }
+                    modal.style.display = 'flex';
+                });
+                closeButton.addEventListener('click', function () {
+                    modal.style.display = 'none';
+                });
+                function renderCaptcha() {
+                    if (captchaWidgetId === null && window.grecaptcha) {
+                        captchaWidgetId = grecaptcha.render(
+                            document.querySelector('.g-recaptcha'),
+                            {
+                                sitekey: '6Lf8hBcuAAAAAJJeC8BeghldR8uSKTP9iVP5L_EH',
+                                callback: captchaVerified,
+                                'expired-callback': captchaExpired
+                            }
+                        );
+                    }
+                }
+                const captchaTimer = setInterval(function () {
+                    if (window.grecaptcha && window.grecaptcha.render) {
+                        clearInterval(captchaTimer);
+                        renderCaptcha();
+                    }
+                }, 300);
+
+            });
+            function captchaVerified(token) {
+
+                if (!token) {
+                    return;
+                }
+                captchaPassed = true;
+                const form = document.querySelector('.appointment-form');
+                form.submit();
+            }
+            function captchaExpired() {
+                captchaPassed = false;
+                document.getElementById('captchaError').innerText =
+                    'CAPTCHA expired. Please verify again.';
+            }
+        </script>
+
+
+
+
+
+
+
+<div style="background-color: rgb(255, 255, 255); border: 1px solid rgb(204, 204, 204); box-shadow: rgba(0, 0, 0, 0.2) 2px 2px 3px; position: absolute; transition: visibility 0s linear 0.3s, opacity 0.3s linear; opacity: 0; visibility: hidden; z-index: 2000000000; left: 0px; top: -10000px;"><div style="width: 100%; height: 100%; position: fixed; top: 0px; left: 0px; z-index: 2000000000; background-color: rgb(255, 255, 255); opacity: 0.05;"></div><div style="border: 11px solid transparent; width: 0px; height: 0px; position: absolute; pointer-events: none; margin-top: -11px; z-index: 2000000000;" class="g-recaptcha-bubble-arrow"></div><div style="border: 10px solid transparent; width: 0px; height: 0px; position: absolute; pointer-events: none; margin-top: -10px; z-index: 2000000000;" class="g-recaptcha-bubble-arrow"></div><div style="z-index: 2000000000; position: relative;"><iframe title="recaptcha challenge expires in two minutes" style="width: 100%; height: 100%;" name="c-kjdfoyg7w923" frameborder="0" scrolling="no" sandbox="allow-forms allow-popups allow-same-origin allow-scripts allow-top-navigation allow-modals allow-popups-to-escape-sandbox allow-storage-access-by-user-activation" src="NSIA%20Application_files/bframe_SGYw.htm"></iframe></div></div></body></html>
