@@ -110,7 +110,7 @@ public sealed class MainForm : Form
         var themeButton = MakeButton("◐  تغییر پوسته", false);
         themeButton.Size = new Size(140, 38);
         themeButton.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-        themeButton.Location = new Point(8, 10);
+        themeButton.Location = new Point(205, 10);
         themeButton.Click += (_, _) => { darkMode = !darkMode; ApplyTheme(); ShowPage(currentPage); };
         top.Controls.Add(themeButton);
         var siteButton = MakeButton("سامانه رسمی ↗", true);
