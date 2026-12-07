@@ -264,7 +264,7 @@ public sealed class MainForm : Form
     private void BuildMonitorPage()
     {
         var panel = CardPanel(); panel.Dock = DockStyle.Top; panel.Height = 260; panel.Padding = new Padding(22);
-        panel.Controls.Add(new Label { Text = "پایش دسترسی سامانه رسمی", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = TextMain, AutoSize = true, Location = new Point(22, 22) });
+        panel.Controls.Add(new Label { Text = "پایش صفحه دریافت تکت", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = TextMain, AutoSize = true, Location = new Point(22, 22) });
         statusLabel.Text = "پایش شروع نشده است"; statusLabel.ForeColor = TextMuted; statusLabel.AutoSize = true; statusLabel.Location = new Point(24, 82); panel.Controls.Add(statusLabel);
         var start = MakeButton("شروع پایش", true); start.Size = new Size(135, 42); start.Location = new Point(24, 125);
         start.Click += (_, _) => { timer.Start(); statusLabel.Text = "پایش فعال است؛ فاصله بررسی ۶۰ ثانیه"; _ = CheckSiteAsync(); };
@@ -272,7 +272,7 @@ public sealed class MainForm : Form
         stop.Click += (_, _) => { timer.Stop(); statusLabel.Text = "پایش متوقف شد."; };
         var open = MakeButton("باز کردن سامانه", false); open.Size = new Size(150, 42); open.Location = new Point(316, 125); open.Click += (_, _) => OpenOfficialSite();
         panel.Controls.AddRange([start, stop, open]);
-        var disclaimer = new Label { Text = "پایش خودکار از زمان اجرای برنامه فعال می‌شود و هر ۶۰ ثانیه صفحه رسمی را بررسی می‌کند. این بررسی فقط پیام ظرفیتِ قابل مشاهده در پاسخ صفحه را تشخیص می‌دهد؛ بازشدن صفحه به‌تنهایی به معنی وجود نوبت آزاد نیست. برای فعالیت شبانه‌روزی، رایانه و برنامه باید روشن و متصل به اینترنت بمانند.", ForeColor = TextMuted, AutoSize = false, Size = new Size(750, 55), Location = new Point(24, 185) };
+        var disclaimer = new Label { Text = "پایش خودکار از زمان اجرای برنامه فعال می‌شود و هر ۶۰ ثانیه مسیر دقیق دریافت تکت را بررسی می‌کند. فقط پاسخ موفق همراه با باقی‌ماندن نشانی نهایی روی مسیر تکت، به‌عنوان دسترسی به آن صفحه گزارش می‌شود؛ این موضوع به‌تنهایی ثبت موفق نوبت را ثابت نمی‌کند. برای فعالیت شبانه‌روزی، رایانه و برنامه باید روشن و متصل به اینترنت بمانند.", ForeColor = TextMuted, AutoSize = false, Size = new Size(750, 55), Location = new Point(24, 185) };
         panel.Controls.Add(disclaimer);
         pageHost.Controls.Add(panel);
     }
