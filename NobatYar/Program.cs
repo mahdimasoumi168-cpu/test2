@@ -48,7 +48,7 @@ public sealed class MainForm : Form
     public MainForm()
     {
         Text = "نوبت‌یار | مدیریت نوبت تثبیت هویت";
-        Width = 1440; Height = 900; MinimumSize = new Size(1100, 720);
+        Width = 1000; Height = 700; MinimumSize = new Size(900, 650);
         StartPosition = FormStartPosition.CenterScreen;
         RightToLeft = RightToLeft.Yes; RightToLeftLayout = true;
         Font = new Font("Segoe UI", 9.5F);
