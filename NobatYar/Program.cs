@@ -17,6 +17,7 @@ internal static class Program
 
 public sealed class MainForm : Form
 {
+    private const string OfficialAppointmentUrl = "https://ivsf.gsia.gov.af/appointment_form";
     private readonly string dbPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NobatYar", "nobatyar.db");
     private readonly DataGridView grid = new();
     private readonly TextBox nameBox = new();
@@ -57,6 +58,8 @@ public sealed class MainForm : Form
         BuildShell();
         ShowPage("dashboard");
         timer.Tick += async (_, _) => await CheckSiteAsync();
+        timer.Start(); // پایش خودکار هنگام اجرای برنامه؛ برای کار ۲۴ ساعته، ویندوز و برنامه باید روشن بمانند.
+        Shown += async (_, _) => await CheckSiteAsync();
         RefreshStatistics();
     }
 
@@ -268,7 +271,7 @@ public sealed class MainForm : Form
         stop.Click += (_, _) => { timer.Stop(); statusLabel.Text = "پایش متوقف شد."; };
         var open = MakeButton("باز کردن سامانه", false); open.Size = new Size(150, 42); open.Location = new Point(316, 125); open.Click += (_, _) => OpenOfficialSite();
         panel.Controls.AddRange([start, stop, open]);
-        var disclaimer = new Label { Text = "نکته فنی: در این مرحله فقط پاسخ HTTP صفحه بررسی می‌شود؛ برنامه هنوز ظرفیت واقعی نوبت یا زمان‌های آزاد را نمی‌خواند. فاصله درخواست‌ها ۶۰ ثانیه نگه داشته شده تا از فشار غیرمجاز به سامانه جلوگیری شود. اگر سامانه محدودیت دیگری اعلام کند، همان محدودیت ملاک است.", ForeColor = TextMuted, AutoSize = false, Size = new Size(750, 55), Location = new Point(24, 185) };
+        var disclaimer = new Label { Text = "پایش خودکار از زمان اجرای برنامه فعال می‌شود و هر ۶۰ ثانیه صفحه رسمی را بررسی می‌کند. این بررسی فقط پیام ظرفیتِ قابل مشاهده در پاسخ صفحه را تشخیص می‌دهد؛ بازشدن صفحه به‌تنهایی به معنی وجود نوبت آزاد نیست. برای فعالیت شبانه‌روزی، رایانه و برنامه باید روشن و متصل به اینترنت بمانند.", ForeColor = TextMuted, AutoSize = false, Size = new Size(750, 55), Location = new Point(24, 185) };
         panel.Controls.Add(disclaimer);
         pageHost.Controls.Add(panel);
     }
@@ -445,19 +448,43 @@ public sealed class MainForm : Form
 
     private async Task CheckSiteAsync()
     {
-        if (checking) return;
+        if (checking || IsDisposed) return;
         checking = true;
         try
         {
-            using var response = await http.GetAsync("http://ivsf.gsia.gov.af/appointment_form", HttpCompletionOption.ResponseHeadersRead);
-            var message = $"آخرین بررسی: {(int)response.StatusCode} {response.StatusCode} | {DateTime.Now:yyyy/MM/dd HH:mm:ss}";
-            if (!IsDisposed) statusLabel.Text = message;
+            using var response = await http.GetAsync(OfficialAppointmentUrl, HttpCompletionOption.ResponseContentRead);
+            var body = await response.Content.ReadAsStringAsync();
+            var normalized = body.Replace("&nbsp;", " ", StringComparison.OrdinalIgnoreCase)
+                                 .Replace("&#160;", " ", StringComparison.OrdinalIgnoreCase);
+            var compact = string.Concat(normalized.Where(ch => !char.IsWhiteSpace(ch)));
+
+            string result;
+            if ((int)response.StatusCode == 429)
+                result = "محدودیت درخواست از سوی سامانه (429)؛ پایش موقتاً متوقف/کند شود.";
+            else if ((int)response.StatusCode == 403)
+                result = "دسترسی از سوی سامانه رد شد (403)؛ وضعیت ظرفیت قابل تعیین نیست.";
+            else if (!response.IsSuccessStatusCode)
+                result = $"پاسخ غیرموفق سامانه: {(int)response.StatusCode} {response.StatusCode}";
+            else if (compact.Contains("ظرفیتتکمیل") && compact.Contains("مشهد"))
+                result = "پیام «ظرفیت تکمیل مشهد» در پاسخ صفحه شناسایی شد.";
+            else
+                result = "صفحه رسمی پاسخ می‌دهد؛ پیام قطعی ظرفیت مشهد شناسایی نشد. بازبودن ظرفیت تأیید نشده است.";
+
+            if (!IsDisposed)
+                statusLabel.Text = $"{result} | بررسی: {DateTime.Now:yyyy/MM/dd HH:mm:ss}";
         }
-        catch (Exception ex) { if (!IsDisposed) statusLabel.Text = $"خطا در دسترسی: {ex.GetType().Name} | {DateTime.Now:HH:mm:ss}"; }
+        catch (TaskCanceledException)
+        {
+            if (!IsDisposed) statusLabel.Text = $"مهلت پاسخ سامانه تمام شد؛ وضعیت نامشخص است | {DateTime.Now:HH:mm:ss}";
+        }
+        catch (Exception ex)
+        {
+            if (!IsDisposed) statusLabel.Text = $"خطا در دسترسی: {ex.GetType().Name} | {DateTime.Now:HH:mm:ss}";
+        }
         finally { checking = false; }
     }
 
-    private void OpenOfficialSite() => Process.Start(new ProcessStartInfo("http://ivsf.gsia.gov.af/appointment_form") { UseShellExecute = true });
+    private void OpenOfficialSite() => Process.Start(new ProcessStartInfo(OfficialAppointmentUrl) { UseShellExecute = true });
 
     private void BackupDatabase()
     {
