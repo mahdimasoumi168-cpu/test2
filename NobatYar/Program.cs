@@ -18,6 +18,7 @@ internal static class Program
 public sealed class MainForm : Form
 {
     private const string OfficialAppointmentUrl = "https://ivsf.gsia.gov.af/appointment_form";
+    private const string OfficialTicketUrl = "https://ivsf.gsia.gov.af/appointmetn_teckit";
     private readonly string dbPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NobatYar", "nobatyar.db");
     private readonly DataGridView grid = new();
     private readonly TextBox nameBox = new();
@@ -452,23 +453,22 @@ public sealed class MainForm : Form
         checking = true;
         try
         {
-            using var response = await http.GetAsync(OfficialAppointmentUrl, HttpCompletionOption.ResponseContentRead);
-            var body = await response.Content.ReadAsStringAsync();
-            var normalized = body.Replace("&nbsp;", " ", StringComparison.OrdinalIgnoreCase)
-                                 .Replace("&#160;", " ", StringComparison.OrdinalIgnoreCase);
-            var compact = string.Concat(normalized.Where(ch => !char.IsWhiteSpace(ch)));
+            using var response = await http.GetAsync(OfficialTicketUrl, HttpCompletionOption.ResponseHeadersRead);
+            var finalUri = response.RequestMessage?.RequestUri;
+            var reachedTicketPath = finalUri != null &&
+                string.Equals(finalUri.AbsolutePath.TrimEnd('/'), "/appointmetn_teckit", StringComparison.OrdinalIgnoreCase);
 
             string result;
             if ((int)response.StatusCode == 429)
-                result = "محدودیت درخواست از سوی سامانه (429)؛ پایش موقتاً متوقف/کند شود.";
+                result = "محدودیت درخواست از سوی سامانه (429)؛ بررسی متوقف شود و طبق محدودیت رسمی عمل کنید.";
             else if ((int)response.StatusCode == 403)
-                result = "دسترسی از سوی سامانه رد شد (403)؛ وضعیت ظرفیت قابل تعیین نیست.";
+                result = "دسترسی به صفحه تکت رد شد (403)؛ وضعیت نوبت نامشخص است.";
             else if (!response.IsSuccessStatusCode)
-                result = $"پاسخ غیرموفق سامانه: {(int)response.StatusCode} {response.StatusCode}";
-            else if (compact.Contains("ظرفیتتکمیل") && compact.Contains("مشهد"))
-                result = "پیام «ظرفیت تکمیل مشهد» در پاسخ صفحه شناسایی شد.";
+                result = $"صفحه تکت در دسترس نیست: {(int)response.StatusCode} {response.StatusCode}";
+            else if (reachedTicketPath)
+                result = "صفحه تکت پاسخ موفق داد؛ این فقط نشانه دسترسی به مسیر است و ثبت نوبت باید داخل سامانه تأیید شود.";
             else
-                result = "صفحه رسمی پاسخ می‌دهد؛ پیام قطعی ظرفیت مشهد شناسایی نشد. بازبودن ظرفیت تأیید نشده است.";
+                result = $"سامانه به مسیر دیگری هدایت کرد ({finalUri?.AbsoluteUri ?? "نامشخص"}); دریافت تکت تأیید نشد.";
 
             if (!IsDisposed)
                 statusLabel.Text = $"{result} | بررسی: {DateTime.Now:yyyy/MM/dd HH:mm:ss}";
