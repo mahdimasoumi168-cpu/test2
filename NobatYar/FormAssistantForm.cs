@@ -37,7 +37,7 @@ public sealed class FormAssistantForm : Form
         Directory.CreateDirectory(folder);
         profilePath = Path.Combine(folder, $"profile-{id}.json");
         Text = "نوبت‌یار | تکمیل فرم رسمی تثبیت هویت";
-        Width = 1500; Height = 920; MinimumSize = new Size(1150, 720);
+        Width = 1000; Height = 700; MinimumSize = new Size(900, 620);
         StartPosition = FormStartPosition.CenterParent;
         RightToLeft = RightToLeft.Yes; RightToLeftLayout = true;
         BuildLayout(initial);
@@ -46,7 +46,7 @@ public sealed class FormAssistantForm : Form
 
     private void BuildLayout(Dictionary<string,string> initial)
     {
-        var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, SplitterDistance = 930, FixedPanel = FixedPanel.Panel2 };
+        var split = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical, SplitterDistance = 620, FixedPanel = FixedPanel.Panel2, Panel2MinSize = 300, Panel1MinSize = 450 };
         Controls.Add(split);
         browser.Dock = DockStyle.Fill;
         split.Panel1.Controls.Add(browser);
@@ -163,8 +163,12 @@ public sealed class FormAssistantForm : Form
 
     private static string SelectedValue(ComboBox cb)
     {
-        var value = cb.SelectedItem?.ToString() ?? "";
-        return value.Contains(" | ") ? value.Split(" | ")[0] : value;
+        return NormalizeOption(cb.SelectedItem?.ToString() ?? "");
+    }
+
+    private static string NormalizeOption(string value)
+    {
+        return value.Contains(" | ", StringComparison.Ordinal) ? value.Split(" | ")[0] : value;
     }
 
     private void SaveProfile()
@@ -195,7 +199,7 @@ public sealed class FormAssistantForm : Form
                 {
                     for (int i = 0; i < cb.Items.Count; i++)
                     {
-                        if (SelectedValue(cb.Items[i]?.ToString() ?? "") == item.Value) { cb.SelectedIndex = i; break; }
+                        if (NormalizeOption(cb.Items[i]?.ToString() ?? "") == item.Value) { cb.SelectedIndex = i; break; }
                     }
                 }
                 else if (control is DateTimePicker dp && DateTime.TryParse(item.Value, out var date)) dp.Value = date;
