@@ -1,0 +1,40 @@
+name: NobatYar Windows x64 Build
+
+on:
+  push:
+    branches:
+      - main
+      - work/official-gsia-url-monitor
+    paths:
+      - "NobatYar/**"
+      - ".github/workflows/nobatyar-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore
+        run: dotnet restore NobatYar/NobatYar.csproj
+
+      - name: Publish self-contained Windows x64
+        run: dotnet publish NobatYar/NobatYar.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o NobatYar/publish
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NobatYar-Windows-x64
+          path: NobatYar/publish/
+          if-no-files-found: error
+          retention-days: 14

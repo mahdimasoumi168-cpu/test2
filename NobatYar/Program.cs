@@ -17,6 +17,8 @@ internal static class Program
 
 public sealed class MainForm : Form
 {
+    private const string OfficialAppointmentUrl = "https://ivsf.gsia.gov.af/appointment_form";
+    private const string OfficialTicketUrl = "https://ivsf.gsia.gov.af/appointmetn_teckit";
     private readonly string dbPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NobatYar", "nobatyar.db");
     private readonly DataGridView grid = new();
     private readonly TextBox nameBox = new();
@@ -57,6 +59,8 @@ public sealed class MainForm : Form
         BuildShell();
         ShowPage("dashboard");
         timer.Tick += async (_, _) => await CheckSiteAsync();
+        timer.Start(); // پایش خودکار هنگام اجرای برنامه؛ برای کار ۲۴ ساعته، ویندوز و برنامه باید روشن بمانند.
+        Shown += async (_, _) => await CheckSiteAsync();
         RefreshStatistics();
     }
 
@@ -260,7 +264,7 @@ public sealed class MainForm : Form
     private void BuildMonitorPage()
     {
         var panel = CardPanel(); panel.Dock = DockStyle.Top; panel.Height = 260; panel.Padding = new Padding(22);
-        panel.Controls.Add(new Label { Text = "پایش دسترسی سامانه رسمی", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = TextMain, AutoSize = true, Location = new Point(22, 22) });
+        panel.Controls.Add(new Label { Text = "پایش صفحه دریافت تکت", Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = TextMain, AutoSize = true, Location = new Point(22, 22) });
         statusLabel.Text = "پایش شروع نشده است"; statusLabel.ForeColor = TextMuted; statusLabel.AutoSize = true; statusLabel.Location = new Point(24, 82); panel.Controls.Add(statusLabel);
         var start = MakeButton("شروع پایش", true); start.Size = new Size(135, 42); start.Location = new Point(24, 125);
         start.Click += (_, _) => { timer.Start(); statusLabel.Text = "پایش فعال است؛ فاصله بررسی ۶۰ ثانیه"; _ = CheckSiteAsync(); };
@@ -268,7 +272,7 @@ public sealed class MainForm : Form
         stop.Click += (_, _) => { timer.Stop(); statusLabel.Text = "پایش متوقف شد."; };
         var open = MakeButton("باز کردن سامانه", false); open.Size = new Size(150, 42); open.Location = new Point(316, 125); open.Click += (_, _) => OpenOfficialSite();
         panel.Controls.AddRange([start, stop, open]);
-        var disclaimer = new Label { Text = "نکته فنی: در این مرحله فقط پاسخ HTTP صفحه بررسی می‌شود؛ برنامه هنوز ظرفیت واقعی نوبت یا زمان‌های آزاد را نمی‌خواند. فاصله درخواست‌ها ۶۰ ثانیه نگه داشته شده تا از فشار غیرمجاز به سامانه جلوگیری شود. اگر سامانه محدودیت دیگری اعلام کند، همان محدودیت ملاک است.", ForeColor = TextMuted, AutoSize = false, Size = new Size(750, 55), Location = new Point(24, 185) };
+        var disclaimer = new Label { Text = "پایش خودکار از زمان اجرای برنامه فعال می‌شود و هر ۶۰ ثانیه مسیر دقیق دریافت تکت را بررسی می‌کند. فقط پاسخ موفق همراه با باقی‌ماندن نشانی نهایی روی مسیر تکت، به‌عنوان دسترسی به آن صفحه گزارش می‌شود؛ این موضوع به‌تنهایی ثبت موفق نوبت را ثابت نمی‌کند. برای فعالیت شبانه‌روزی، رایانه و برنامه باید روشن و متصل به اینترنت بمانند.", ForeColor = TextMuted, AutoSize = false, Size = new Size(750, 55), Location = new Point(24, 185) };
         panel.Controls.Add(disclaimer);
         pageHost.Controls.Add(panel);
     }
@@ -445,19 +449,42 @@ public sealed class MainForm : Form
 
     private async Task CheckSiteAsync()
     {
-        if (checking) return;
+        if (checking || IsDisposed) return;
         checking = true;
         try
         {
-            using var response = await http.GetAsync("http://ivsf.gsia.gov.af/appointment_form", HttpCompletionOption.ResponseHeadersRead);
-            var message = $"آخرین بررسی: {(int)response.StatusCode} {response.StatusCode} | {DateTime.Now:yyyy/MM/dd HH:mm:ss}";
-            if (!IsDisposed) statusLabel.Text = message;
+            using var response = await http.GetAsync(OfficialTicketUrl, HttpCompletionOption.ResponseHeadersRead);
+            var finalUri = response.RequestMessage?.RequestUri;
+            var reachedTicketPath = finalUri != null &&
+                string.Equals(finalUri.AbsolutePath.TrimEnd('/'), "/appointmetn_teckit", StringComparison.OrdinalIgnoreCase);
+
+            string result;
+            if ((int)response.StatusCode == 429)
+                result = "محدودیت درخواست از سوی سامانه (429)؛ بررسی متوقف شود و طبق محدودیت رسمی عمل کنید.";
+            else if ((int)response.StatusCode == 403)
+                result = "دسترسی به صفحه تکت رد شد (403)؛ وضعیت نوبت نامشخص است.";
+            else if (!response.IsSuccessStatusCode)
+                result = $"صفحه تکت در دسترس نیست: {(int)response.StatusCode} {response.StatusCode}";
+            else if (reachedTicketPath)
+                result = "صفحه تکت پاسخ موفق داد؛ این فقط نشانه دسترسی به مسیر است و ثبت نوبت باید داخل سامانه تأیید شود.";
+            else
+                result = $"سامانه به مسیر دیگری هدایت کرد ({finalUri?.AbsoluteUri ?? "نامشخص"}); دریافت تکت تأیید نشد.";
+
+            if (!IsDisposed)
+                statusLabel.Text = $"{result} | بررسی: {DateTime.Now:yyyy/MM/dd HH:mm:ss}";
         }
-        catch (Exception ex) { if (!IsDisposed) statusLabel.Text = $"خطا در دسترسی: {ex.GetType().Name} | {DateTime.Now:HH:mm:ss}"; }
+        catch (TaskCanceledException)
+        {
+            if (!IsDisposed) statusLabel.Text = $"مهلت پاسخ سامانه تمام شد؛ وضعیت نامشخص است | {DateTime.Now:HH:mm:ss}";
+        }
+        catch (Exception ex)
+        {
+            if (!IsDisposed) statusLabel.Text = $"خطا در دسترسی: {ex.GetType().Name} | {DateTime.Now:HH:mm:ss}";
+        }
         finally { checking = false; }
     }
 
-    private void OpenOfficialSite() => Process.Start(new ProcessStartInfo("http://ivsf.gsia.gov.af/appointment_form") { UseShellExecute = true });
+    private void OpenOfficialSite() => Process.Start(new ProcessStartInfo(OfficialAppointmentUrl) { UseShellExecute = true });
 
     private void BackupDatabase()
     {
