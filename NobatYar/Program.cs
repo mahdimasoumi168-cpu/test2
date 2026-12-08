@@ -237,12 +237,12 @@ public sealed class MainForm : Form
         AddField(fields, "نام", nameBox, 0); AddField(fields, "تخلص", surnameBox, 1); AddField(fields, "نام پدر", fatherBox, 2); AddField(fields, "شماره تماس", phoneBox, 3); AddField(fields, "شماره سند خارجی", documentBox, 4);
         entry.Controls.Add(fields);
         var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, FlowDirection = FlowDirection.RightToLeft, BackColor = Surface };
-        var add = MakeButton("ثبت پرونده", true); add.Size = new Size(125, 38); add.Click += (_, _) => AddApplicant();
-        var import = MakeButton("ورود CSV", false); import.Size = new Size(110, 38); import.Click += (_, _) => ImportCsv();
-        var export = MakeButton("خروجی CSV", false); export.Size = new Size(110, 38); export.Click += (_, _) => ExportCsv();
-        var delete = MakeButton("حذف پرونده", false); delete.Size = new Size(110, 38); delete.Click += (_, _) => DeleteSelected();
-        var assistant = MakeButton("تکمیل فرم رسمی", true); assistant.Size = new Size(145, 38); assistant.Click += (_, _) => OpenSelectedFormAssistant();
-        var enqueue = MakeButton("افزودن به صف", false); enqueue.Size = new Size(125, 38); enqueue.Click += (_, _) => EnqueueSelectedApplicant();
+        var add = MakeButton("ثبت پرونده", true); add.Size = new Size(105, 38); add.Click += (_, _) => AddApplicant();
+        var import = MakeButton("ورود CSV", false); import.Size = new Size(90, 38); import.Click += (_, _) => ImportCsv();
+        var export = MakeButton("خروجی CSV", false); export.Size = new Size(90, 38); export.Click += (_, _) => ExportCsv();
+        var delete = MakeButton("حذف پرونده", false); delete.Size = new Size(90, 38); delete.Click += (_, _) => DeleteSelected();
+        var assistant = MakeButton("تکمیل فرم رسمی", true); assistant.Size = new Size(125, 38); assistant.Click += (_, _) => OpenSelectedFormAssistant();
+        var enqueue = MakeButton("افزودن به صف", false); enqueue.Size = new Size(105, 38); enqueue.Click += (_, _) => EnqueueSelectedApplicant();
         actions.Controls.AddRange([add, import, export, delete, assistant, enqueue]); entry.Controls.Add(actions);
         page.Controls.Add(entry, 0, 1);
 
