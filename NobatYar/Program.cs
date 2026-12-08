@@ -413,14 +413,24 @@ public sealed class MainForm : Form
         int added = 0, skipped = 0;
         using var c = new SqliteConnection($"Data Source={dbPath}"); c.Open();
         using var tx = c.BeginTransaction();
-        foreach (var line in File.ReadLines(dlg.FileName, Encoding.UTF8).Skip(1))
+        using var parser = new Microsoft.VisualBasic.FileIO.TextFieldParser(dlg.FileName, Encoding.UTF8)
         {
-            var p = line.Split(',');
-            if (p.Length < 5 || p.Take(5).Any(string.IsNullOrWhiteSpace)) { skipped++; continue; }
+            TextFieldType = Microsoft.VisualBasic.FileIO.FieldType.Delimited,
+            HasFieldsEnclosedInQuotes = true,
+            TrimWhiteSpace = false
+        };
+        parser.SetDelimiters(",");
+        if (!parser.EndOfData) _ = parser.ReadFields(); // header
+        while (!parser.EndOfData)
+        {
+            string[]? p;
+            try { p = parser.ReadFields(); }
+            catch (Microsoft.VisualBasic.FileIO.MalformedLineException) { skipped++; continue; }
+            if (p == null || p.Length < 5 || p.Take(5).Any(string.IsNullOrWhiteSpace)) { skipped++; continue; }
             using var cmd = c.CreateCommand(); cmd.Transaction = tx;
             cmd.CommandText = "INSERT INTO applicants(name,surname,father_name,phone,foreign_document_number) VALUES($n,$s,$f,$p,$d)";
             string[] keys = ["$n", "$s", "$f", "$p", "$d"];
-            for (int i = 0; i < 5; i++) cmd.Parameters.AddWithValue(keys[i], p[i].Trim().Trim('"'));
+            for (int i = 0; i < 5; i++) cmd.Parameters.AddWithValue(keys[i], p[i].Trim());
             cmd.ExecuteNonQuery(); added++;
         }
         tx.Commit(); LoadApplicants(); RefreshStatistics();
