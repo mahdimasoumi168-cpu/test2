@@ -1,10 +1,11 @@
 using Microsoft.Data.Sqlite;
+using System.Data;
 
 namespace NobatYar;
 
 internal static class WorkflowQueue
 {
-    private static string ConnectionString(string path) => $"Data Source={path};Cache=Shared";
+    private static string ConnectionString(string path) => $"Data Source={path};Cache=Shared;Foreign Keys=True";
 
     public static void Initialize(string path)
     {
