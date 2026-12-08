@@ -461,8 +461,31 @@ public sealed class MainForm : Form
     {
         using var dlg = new SaveFileDialog { Filter = "SQLite database (*.db)|*.db", FileName = $"NobatYar-Backup-{DateTime.Now:yyyyMMdd-HHmm}.db" };
         if (dlg.ShowDialog() != DialogResult.OK) return;
-        File.Copy(dbPath, dlg.FileName, true);
-        MessageBox.Show("نسخه پشتیبان ذخیره شد.");
+        var temporaryPath = dlg.FileName + ".tmp-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using (var source = new SqliteConnection($"Data Source={dbPath};Mode=ReadWrite"))
+            {
+                source.Open();
+                using var destination = new SqliteConnection($"Data Source={temporaryPath}");
+                destination.Open();
+                source.BackupDatabase(destination);
+
+                using var verify = destination.CreateCommand();
+                verify.CommandText = "PRAGMA integrity_check;";
+                var integrity = Convert.ToString(verify.ExecuteScalar());
+                if (!string.Equals(integrity, "ok", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("بررسی سلامت نسخه پشتیبان ناموفق بود: " + integrity);
+            }
+
+            File.Move(temporaryPath, dlg.FileName, true);
+            MessageBox.Show("نسخه پشتیبان تهیه و سلامت آن بررسی شد.");
+        }
+        catch (Exception ex)
+        {
+            try { if (File.Exists(temporaryPath)) File.Delete(temporaryPath); } catch { }
+            MessageBox.Show("تهیه نسخه پشتیبان ناموفق بود: " + ex.Message, "خطا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void ApplyTheme()
