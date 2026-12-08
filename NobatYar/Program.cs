@@ -31,6 +31,7 @@ public sealed class MainForm : Form
     private readonly Label waitingValue = new();
     private readonly Label attentionValue = new();
     private readonly Panel pageHost = new();
+    private readonly DataGridView queueGrid = new();
     private readonly Panel sidebar = new();
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 60000 };
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
@@ -57,6 +58,8 @@ public sealed class MainForm : Form
         BuildShell();
         ShowPage("dashboard");
         timer.Tick += async (_, _) => await CheckSiteAsync();
+        Shown += (_, _) => { timer.Start(); _ = CheckSiteAsync(); };
+        FormClosing += (_, _) => timer.Stop();
         RefreshStatistics();
     }
 
@@ -74,9 +77,9 @@ public sealed class MainForm : Form
         sidebar.Margin = new Padding(0, 0, 12, 0);
         shell.Controls.Add(sidebar, 0, 0);
 
-        var sideLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8, BackColor = Surface };
+        var sideLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 9, BackColor = Surface };
         sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
-        for (int i = 0; i < 5; i++) sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        for (int i = 0; i < 6; i++) sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         sideLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
         sidebar.Controls.Add(sideLayout);
@@ -91,13 +94,14 @@ public sealed class MainForm : Form
         AddNav(sideLayout, "پایش سامانه", "monitor", 3);
         AddNav(sideLayout, "گزارش‌ها و خروجی", "reports", 4);
         AddNav(sideLayout, "تنظیمات", "settings", 5);
+        AddNav(sideLayout, "صف پردازش", "queue", 6);
 
         var spacer = new Panel { Dock = DockStyle.Fill, BackColor = Surface };
-        sideLayout.Controls.Add(spacer, 0, 6);
+        sideLayout.Controls.Add(spacer, 0, 7);
         var sideFooter = new Panel { Dock = DockStyle.Fill, BackColor = Surface };
         sideFooter.Controls.Add(new Label { Text = "نسخه ویندوز | آزمایشی", ForeColor = TextMuted, AutoSize = true, Location = new Point(4, 8) });
         sideFooter.Controls.Add(new Label { Text = "ذخیره‌سازی محلی و خصوصی", ForeColor = TextMuted, AutoSize = true, Location = new Point(4, 32) });
-        sideLayout.Controls.Add(sideFooter, 0, 7);
+        sideLayout.Controls.Add(sideFooter, 0, 8);
 
         var content = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Bg };
         content.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
@@ -161,6 +165,7 @@ public sealed class MainForm : Form
             case "monitor": BuildMonitorPage(); break;
             case "reports": BuildReportsPage(); break;
             case "settings": BuildSettingsPage(); break;
+            case "queue": BuildQueuePage(); break;
         }
     }
 
@@ -232,12 +237,13 @@ public sealed class MainForm : Form
         AddField(fields, "نام", nameBox, 0); AddField(fields, "تخلص", surnameBox, 1); AddField(fields, "نام پدر", fatherBox, 2); AddField(fields, "شماره تماس", phoneBox, 3); AddField(fields, "شماره سند خارجی", documentBox, 4);
         entry.Controls.Add(fields);
         var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 52, FlowDirection = FlowDirection.RightToLeft, BackColor = Surface };
-        var add = MakeButton("ثبت پرونده", true); add.Size = new Size(125, 38); add.Click += (_, _) => AddApplicant();
-        var import = MakeButton("ورود CSV", false); import.Size = new Size(110, 38); import.Click += (_, _) => ImportCsv();
-        var export = MakeButton("خروجی CSV", false); export.Size = new Size(110, 38); export.Click += (_, _) => ExportCsv();
-        var delete = MakeButton("حذف پرونده", false); delete.Size = new Size(110, 38); delete.Click += (_, _) => DeleteSelected();
-        var assistant = MakeButton("تکمیل فرم رسمی", true); assistant.Size = new Size(145, 38); assistant.Click += (_, _) => OpenSelectedFormAssistant();
-        actions.Controls.AddRange([add, import, export, delete, assistant]); entry.Controls.Add(actions);
+        var add = MakeButton("ثبت پرونده", true); add.Size = new Size(105, 38); add.Click += (_, _) => AddApplicant();
+        var import = MakeButton("ورود CSV", false); import.Size = new Size(90, 38); import.Click += (_, _) => ImportCsv();
+        var export = MakeButton("خروجی CSV", false); export.Size = new Size(90, 38); export.Click += (_, _) => ExportCsv();
+        var delete = MakeButton("حذف پرونده", false); delete.Size = new Size(90, 38); delete.Click += (_, _) => DeleteSelected();
+        var assistant = MakeButton("تکمیل فرم رسمی", true); assistant.Size = new Size(125, 38); assistant.Click += (_, _) => OpenSelectedFormAssistant();
+        var enqueue = MakeButton("افزودن به صف", false); enqueue.Size = new Size(105, 38); enqueue.Click += (_, _) => EnqueueSelectedApplicant();
+        actions.Controls.AddRange([add, import, export, delete, assistant, enqueue]); entry.Controls.Add(actions);
         page.Controls.Add(entry, 0, 1);
 
         var tablePanel = CardPanel();
@@ -271,6 +277,50 @@ public sealed class MainForm : Form
         var disclaimer = new Label { Text = "نکته فنی: در این مرحله فقط پاسخ HTTP صفحه بررسی می‌شود؛ برنامه هنوز ظرفیت واقعی نوبت یا زمان‌های آزاد را نمی‌خواند. فاصله درخواست‌ها ۶۰ ثانیه نگه داشته شده تا از فشار غیرمجاز به سامانه جلوگیری شود. اگر سامانه محدودیت دیگری اعلام کند، همان محدودیت ملاک است.", ForeColor = TextMuted, AutoSize = false, Size = new Size(750, 55), Location = new Point(24, 185) };
         panel.Controls.Add(disclaimer);
         pageHost.Controls.Add(panel);
+    }
+
+    private void EnqueueSelectedApplicant()
+    {
+        if (grid.CurrentRow == null) { MessageBox.Show("ابتدا یک پرونده را انتخاب کنید."); return; }
+        try
+        {
+            var applicantId = Convert.ToInt64(grid.CurrentRow.Cells["شناسه"].Value);
+            var jobId = WorkflowQueue.Enqueue(dbPath, applicantId);
+            MessageBox.Show($"پرونده در صف پایدار قرار دارد. شناسه صف: {jobId}");
+            ShowPage("queue");
+        }
+        catch (Exception ex) { MessageBox.Show("افزودن به صف انجام نشد: " + ex.Message); }
+    }
+
+    private void BuildQueuePage()
+    {
+        var page = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Bg, Padding = new Padding(4) };
+        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
+        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
+        page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        page.Controls.Add(SectionTitle("صف پایدار پردازش", "درخواست‌ها در SQLite نگهداری می‌شوند و پس از راه‌اندازی دوباره از بین نمی‌روند."), 0, 0);
+        var toolbar = CardPanel();
+        var counts = WorkflowQueue.GetCounts(dbPath);
+        toolbar.Controls.Add(new Label { Text = $"در صف: {counts.queued}     نیازمند بررسی: {counts.review}     تکمیل‌شده: {counts.completed}     ناموفق: {counts.failed}", Dock = DockStyle.Top, Height = 34, ForeColor = TextMain, Font = new Font("Segoe UI", 10, FontStyle.Bold) });
+        var refresh = MakeButton("به‌روزرسانی", true); refresh.Size = new Size(130, 38); refresh.Location = new Point(12, 42);
+        refresh.Click += (_, _) => ShowPage("queue");
+        var retry = MakeButton("بازگرداندن به صف", false); retry.Size = new Size(160, 38); retry.Location = new Point(152, 42);
+        retry.Click += (_, _) =>
+        {
+            if (queueGrid.CurrentRow == null) { MessageBox.Show("یک ردیف را انتخاب کنید."); return; }
+            var id = Convert.ToInt64(queueGrid.CurrentRow.Cells["شناسه"].Value);
+            if (WorkflowQueue.Retry(dbPath, id) > 0) ShowPage("queue");
+            else MessageBox.Show("این مورد در وضعیت قابل بازگردانی نیست.");
+        };
+        toolbar.Controls.AddRange([refresh, retry]);
+        page.Controls.Add(toolbar, 0, 1);
+        var list = CardPanel();
+        queueGrid.Dock = DockStyle.Fill; queueGrid.ReadOnly = true; queueGrid.AllowUserToAddRows = false;
+        queueGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; queueGrid.MultiSelect = false;
+        queueGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill; queueGrid.RowHeadersVisible = false;
+        queueGrid.DataSource = WorkflowQueue.GetRecent(dbPath);
+        list.Controls.Add(queueGrid); page.Controls.Add(list, 0, 2);
+        pageHost.Controls.Add(page);
     }
 
     private void BuildReportsPage()
@@ -338,6 +388,7 @@ public sealed class MainForm : Form
         );
         """;
         cmd.ExecuteNonQuery();
+        WorkflowQueue.Initialize(dbPath);
     }
 
     private void AddApplicant()
@@ -345,8 +396,6 @@ public sealed class MainForm : Form
         var values = new[] { nameBox.Text.Trim(), surnameBox.Text.Trim(), fatherBox.Text.Trim(), phoneBox.Text.Trim(), documentBox.Text.Trim() };
         if (values.Any(string.IsNullOrWhiteSpace)) { MessageBox.Show("همه فیلدها را تکمیل کنید."); return; }
         using var c = new SqliteConnection($"Data Source={dbPath}"); c.Open();
-        using var countCmd = c.CreateCommand(); countCmd.CommandText = "SELECT COUNT(*) FROM applicants";
-        if (Convert.ToInt32(countCmd.ExecuteScalar()) >= 400) { MessageBox.Show("ظرفیت تعریف‌شده ۴۰۰ پرونده تکمیل شده است."); return; }
         using var cmd = c.CreateCommand();
         cmd.CommandText = "INSERT INTO applicants(name,surname,father_name,phone,foreign_document_number) VALUES($n,$s,$f,$p,$d)";
         cmd.Parameters.AddWithValue("$n", values[0]); cmd.Parameters.AddWithValue("$s", values[1]); cmd.Parameters.AddWithValue("$f", values[2]); cmd.Parameters.AddWithValue("$p", values[3]); cmd.Parameters.AddWithValue("$d", values[4]);
@@ -413,16 +462,24 @@ public sealed class MainForm : Form
         int added = 0, skipped = 0;
         using var c = new SqliteConnection($"Data Source={dbPath}"); c.Open();
         using var tx = c.BeginTransaction();
-        foreach (var line in File.ReadLines(dlg.FileName, Encoding.UTF8).Skip(1))
+        using var parser = new Microsoft.VisualBasic.FileIO.TextFieldParser(dlg.FileName, Encoding.UTF8)
         {
-            var p = line.Split(',');
-            if (p.Length < 5 || p.Take(5).Any(string.IsNullOrWhiteSpace)) { skipped++; continue; }
-            using var countCmd = c.CreateCommand(); countCmd.Transaction = tx; countCmd.CommandText = "SELECT COUNT(*) FROM applicants";
-            if (Convert.ToInt32(countCmd.ExecuteScalar()) >= 400) { skipped++; continue; }
+            TextFieldType = Microsoft.VisualBasic.FileIO.FieldType.Delimited,
+            HasFieldsEnclosedInQuotes = true,
+            TrimWhiteSpace = false
+        };
+        parser.SetDelimiters(",");
+        if (!parser.EndOfData) _ = parser.ReadFields(); // header
+        while (!parser.EndOfData)
+        {
+            string[]? p;
+            try { p = parser.ReadFields(); }
+            catch (Microsoft.VisualBasic.FileIO.MalformedLineException) { skipped++; continue; }
+            if (p == null || p.Length < 5 || p.Take(5).Any(string.IsNullOrWhiteSpace)) { skipped++; continue; }
             using var cmd = c.CreateCommand(); cmd.Transaction = tx;
             cmd.CommandText = "INSERT INTO applicants(name,surname,father_name,phone,foreign_document_number) VALUES($n,$s,$f,$p,$d)";
             string[] keys = ["$n", "$s", "$f", "$p", "$d"];
-            for (int i = 0; i < 5; i++) cmd.Parameters.AddWithValue(keys[i], p[i].Trim().Trim('"'));
+            for (int i = 0; i < 5; i++) cmd.Parameters.AddWithValue(keys[i], p[i].Trim());
             cmd.ExecuteNonQuery(); added++;
         }
         tx.Commit(); LoadApplicants(); RefreshStatistics();
@@ -449,7 +506,7 @@ public sealed class MainForm : Form
         checking = true;
         try
         {
-            using var response = await http.GetAsync("http://ivsf.gsia.gov.af/appointment_form", HttpCompletionOption.ResponseHeadersRead);
+            using var response = await http.GetAsync("https://ivsf.gsia.gov.af/appointment_form", HttpCompletionOption.ResponseHeadersRead);
             var message = $"آخرین بررسی: {(int)response.StatusCode} {response.StatusCode} | {DateTime.Now:yyyy/MM/dd HH:mm:ss}";
             if (!IsDisposed) statusLabel.Text = message;
         }
@@ -457,14 +514,37 @@ public sealed class MainForm : Form
         finally { checking = false; }
     }
 
-    private void OpenOfficialSite() => Process.Start(new ProcessStartInfo("http://ivsf.gsia.gov.af/appointment_form") { UseShellExecute = true });
+    private void OpenOfficialSite() => Process.Start(new ProcessStartInfo("https://ivsf.gsia.gov.af/appointment_form") { UseShellExecute = true });
 
     private void BackupDatabase()
     {
         using var dlg = new SaveFileDialog { Filter = "SQLite database (*.db)|*.db", FileName = $"NobatYar-Backup-{DateTime.Now:yyyyMMdd-HHmm}.db" };
         if (dlg.ShowDialog() != DialogResult.OK) return;
-        File.Copy(dbPath, dlg.FileName, true);
-        MessageBox.Show("نسخه پشتیبان ذخیره شد.");
+        var temporaryPath = dlg.FileName + ".tmp-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            using (var source = new SqliteConnection($"Data Source={dbPath};Mode=ReadWrite"))
+            {
+                source.Open();
+                using var destination = new SqliteConnection($"Data Source={temporaryPath}");
+                destination.Open();
+                source.BackupDatabase(destination);
+
+                using var verify = destination.CreateCommand();
+                verify.CommandText = "PRAGMA integrity_check;";
+                var integrity = Convert.ToString(verify.ExecuteScalar());
+                if (!string.Equals(integrity, "ok", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("بررسی سلامت نسخه پشتیبان ناموفق بود: " + integrity);
+            }
+
+            File.Move(temporaryPath, dlg.FileName, true);
+            MessageBox.Show("نسخه پشتیبان تهیه و سلامت آن بررسی شد.");
+        }
+        catch (Exception ex)
+        {
+            try { if (File.Exists(temporaryPath)) File.Delete(temporaryPath); } catch { }
+            MessageBox.Show("تهیه نسخه پشتیبان ناموفق بود: " + ex.Message, "خطا", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private void ApplyTheme()
