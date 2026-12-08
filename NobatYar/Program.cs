@@ -31,6 +31,7 @@ public sealed class MainForm : Form
     private readonly Label waitingValue = new();
     private readonly Label attentionValue = new();
     private readonly Panel pageHost = new();
+    private readonly DataGridView queueGrid = new();
     private readonly Panel sidebar = new();
     private readonly System.Windows.Forms.Timer timer = new() { Interval = 60000 };
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
@@ -76,9 +77,9 @@ public sealed class MainForm : Form
         sidebar.Margin = new Padding(0, 0, 12, 0);
         shell.Controls.Add(sidebar, 0, 0);
 
-        var sideLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 8, BackColor = Surface };
+        var sideLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 9, BackColor = Surface };
         sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 88));
-        for (int i = 0; i < 5; i++) sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+        for (int i = 0; i < 6; i++) sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         sideLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         sideLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 72));
         sidebar.Controls.Add(sideLayout);
@@ -93,13 +94,14 @@ public sealed class MainForm : Form
         AddNav(sideLayout, "پایش سامانه", "monitor", 3);
         AddNav(sideLayout, "گزارش‌ها و خروجی", "reports", 4);
         AddNav(sideLayout, "تنظیمات", "settings", 5);
+        AddNav(sideLayout, "صف پردازش", "queue", 6);
 
         var spacer = new Panel { Dock = DockStyle.Fill, BackColor = Surface };
-        sideLayout.Controls.Add(spacer, 0, 6);
+        sideLayout.Controls.Add(spacer, 0, 7);
         var sideFooter = new Panel { Dock = DockStyle.Fill, BackColor = Surface };
         sideFooter.Controls.Add(new Label { Text = "نسخه ویندوز | آزمایشی", ForeColor = TextMuted, AutoSize = true, Location = new Point(4, 8) });
         sideFooter.Controls.Add(new Label { Text = "ذخیره‌سازی محلی و خصوصی", ForeColor = TextMuted, AutoSize = true, Location = new Point(4, 32) });
-        sideLayout.Controls.Add(sideFooter, 0, 7);
+        sideLayout.Controls.Add(sideFooter, 0, 8);
 
         var content = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Bg };
         content.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
@@ -163,6 +165,7 @@ public sealed class MainForm : Form
             case "monitor": BuildMonitorPage(); break;
             case "reports": BuildReportsPage(); break;
             case "settings": BuildSettingsPage(); break;
+            case "queue": BuildQueuePage(); break;
         }
     }
 
@@ -239,7 +242,8 @@ public sealed class MainForm : Form
         var export = MakeButton("خروجی CSV", false); export.Size = new Size(110, 38); export.Click += (_, _) => ExportCsv();
         var delete = MakeButton("حذف پرونده", false); delete.Size = new Size(110, 38); delete.Click += (_, _) => DeleteSelected();
         var assistant = MakeButton("تکمیل فرم رسمی", true); assistant.Size = new Size(145, 38); assistant.Click += (_, _) => OpenSelectedFormAssistant();
-        actions.Controls.AddRange([add, import, export, delete, assistant]); entry.Controls.Add(actions);
+        var enqueue = MakeButton("افزودن به صف", false); enqueue.Size = new Size(125, 38); enqueue.Click += (_, _) => EnqueueSelectedApplicant();
+        actions.Controls.AddRange([add, import, export, delete, assistant, enqueue]); entry.Controls.Add(actions);
         page.Controls.Add(entry, 0, 1);
 
         var tablePanel = CardPanel();
@@ -273,6 +277,50 @@ public sealed class MainForm : Form
         var disclaimer = new Label { Text = "نکته فنی: در این مرحله فقط پاسخ HTTP صفحه بررسی می‌شود؛ برنامه هنوز ظرفیت واقعی نوبت یا زمان‌های آزاد را نمی‌خواند. فاصله درخواست‌ها ۶۰ ثانیه نگه داشته شده تا از فشار غیرمجاز به سامانه جلوگیری شود. اگر سامانه محدودیت دیگری اعلام کند، همان محدودیت ملاک است.", ForeColor = TextMuted, AutoSize = false, Size = new Size(750, 55), Location = new Point(24, 185) };
         panel.Controls.Add(disclaimer);
         pageHost.Controls.Add(panel);
+    }
+
+    private void EnqueueSelectedApplicant()
+    {
+        if (grid.CurrentRow == null) { MessageBox.Show("ابتدا یک پرونده را انتخاب کنید."); return; }
+        try
+        {
+            var applicantId = Convert.ToInt64(grid.CurrentRow.Cells["شناسه"].Value);
+            var jobId = WorkflowQueue.Enqueue(dbPath, applicantId);
+            MessageBox.Show($"پرونده در صف پایدار قرار دارد. شناسه صف: {jobId}");
+            ShowPage("queue");
+        }
+        catch (Exception ex) { MessageBox.Show("افزودن به صف انجام نشد: " + ex.Message); }
+    }
+
+    private void BuildQueuePage()
+    {
+        var page = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Bg, Padding = new Padding(4) };
+        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
+        page.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
+        page.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        page.Controls.Add(SectionTitle("صف پایدار پردازش", "درخواست‌ها در SQLite نگهداری می‌شوند و پس از راه‌اندازی دوباره از بین نمی‌روند."), 0, 0);
+        var toolbar = CardPanel();
+        var counts = WorkflowQueue.GetCounts(dbPath);
+        toolbar.Controls.Add(new Label { Text = $"در صف: {counts.queued}     نیازمند بررسی: {counts.review}     تکمیل‌شده: {counts.completed}     ناموفق: {counts.failed}", Dock = DockStyle.Top, Height = 34, ForeColor = TextMain, Font = new Font("Segoe UI", 10, FontStyle.Bold) });
+        var refresh = MakeButton("به‌روزرسانی", true); refresh.Size = new Size(130, 38); refresh.Location = new Point(12, 42);
+        refresh.Click += (_, _) => ShowPage("queue");
+        var retry = MakeButton("بازگرداندن به صف", false); retry.Size = new Size(160, 38); retry.Location = new Point(152, 42);
+        retry.Click += (_, _) =>
+        {
+            if (queueGrid.CurrentRow == null) { MessageBox.Show("یک ردیف را انتخاب کنید."); return; }
+            var id = Convert.ToInt64(queueGrid.CurrentRow.Cells["شناسه"].Value);
+            if (WorkflowQueue.Retry(dbPath, id) > 0) ShowPage("queue");
+            else MessageBox.Show("این مورد در وضعیت قابل بازگردانی نیست.");
+        };
+        toolbar.Controls.AddRange([refresh, retry]);
+        page.Controls.Add(toolbar, 0, 1);
+        var list = CardPanel();
+        queueGrid.Dock = DockStyle.Fill; queueGrid.ReadOnly = true; queueGrid.AllowUserToAddRows = false;
+        queueGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect; queueGrid.MultiSelect = false;
+        queueGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill; queueGrid.RowHeadersVisible = false;
+        queueGrid.DataSource = WorkflowQueue.GetRecent(dbPath);
+        list.Controls.Add(queueGrid); page.Controls.Add(list, 0, 2);
+        pageHost.Controls.Add(page);
     }
 
     private void BuildReportsPage()
@@ -340,6 +388,7 @@ public sealed class MainForm : Form
         );
         """;
         cmd.ExecuteNonQuery();
+        WorkflowQueue.Initialize(dbPath);
     }
 
     private void AddApplicant()
