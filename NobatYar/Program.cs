@@ -57,6 +57,8 @@ public sealed class MainForm : Form
         BuildShell();
         ShowPage("dashboard");
         timer.Tick += async (_, _) => await CheckSiteAsync();
+        Shown += (_, _) => { timer.Start(); _ = CheckSiteAsync(); };
+        FormClosing += (_, _) => timer.Stop();
         RefreshStatistics();
     }
 
@@ -345,8 +347,6 @@ public sealed class MainForm : Form
         var values = new[] { nameBox.Text.Trim(), surnameBox.Text.Trim(), fatherBox.Text.Trim(), phoneBox.Text.Trim(), documentBox.Text.Trim() };
         if (values.Any(string.IsNullOrWhiteSpace)) { MessageBox.Show("همه فیلدها را تکمیل کنید."); return; }
         using var c = new SqliteConnection($"Data Source={dbPath}"); c.Open();
-        using var countCmd = c.CreateCommand(); countCmd.CommandText = "SELECT COUNT(*) FROM applicants";
-        if (Convert.ToInt32(countCmd.ExecuteScalar()) >= 400) { MessageBox.Show("ظرفیت تعریف‌شده ۴۰۰ پرونده تکمیل شده است."); return; }
         using var cmd = c.CreateCommand();
         cmd.CommandText = "INSERT INTO applicants(name,surname,father_name,phone,foreign_document_number) VALUES($n,$s,$f,$p,$d)";
         cmd.Parameters.AddWithValue("$n", values[0]); cmd.Parameters.AddWithValue("$s", values[1]); cmd.Parameters.AddWithValue("$f", values[2]); cmd.Parameters.AddWithValue("$p", values[3]); cmd.Parameters.AddWithValue("$d", values[4]);
@@ -417,8 +417,6 @@ public sealed class MainForm : Form
         {
             var p = line.Split(',');
             if (p.Length < 5 || p.Take(5).Any(string.IsNullOrWhiteSpace)) { skipped++; continue; }
-            using var countCmd = c.CreateCommand(); countCmd.Transaction = tx; countCmd.CommandText = "SELECT COUNT(*) FROM applicants";
-            if (Convert.ToInt32(countCmd.ExecuteScalar()) >= 400) { skipped++; continue; }
             using var cmd = c.CreateCommand(); cmd.Transaction = tx;
             cmd.CommandText = "INSERT INTO applicants(name,surname,father_name,phone,foreign_document_number) VALUES($n,$s,$f,$p,$d)";
             string[] keys = ["$n", "$s", "$f", "$p", "$d"];
@@ -449,7 +447,7 @@ public sealed class MainForm : Form
         checking = true;
         try
         {
-            using var response = await http.GetAsync("http://ivsf.gsia.gov.af/appointment_form", HttpCompletionOption.ResponseHeadersRead);
+            using var response = await http.GetAsync("https://ivsf.gsia.gov.af/appointment_form", HttpCompletionOption.ResponseHeadersRead);
             var message = $"آخرین بررسی: {(int)response.StatusCode} {response.StatusCode} | {DateTime.Now:yyyy/MM/dd HH:mm:ss}";
             if (!IsDisposed) statusLabel.Text = message;
         }
@@ -457,7 +455,7 @@ public sealed class MainForm : Form
         finally { checking = false; }
     }
 
-    private void OpenOfficialSite() => Process.Start(new ProcessStartInfo("http://ivsf.gsia.gov.af/appointment_form") { UseShellExecute = true });
+    private void OpenOfficialSite() => Process.Start(new ProcessStartInfo("https://ivsf.gsia.gov.af/appointment_form") { UseShellExecute = true });
 
     private void BackupDatabase()
     {
